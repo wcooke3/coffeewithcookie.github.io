@@ -1,0 +1,1300 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black">
+  <meta name="apple-mobile-web-app-title" content="Coffee with Cookie">
+  <meta name="theme-color" content="#1E0C04">
+  <title>Coffee with Cookie</title>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,600;0,700;1,400&family=Lora:ital,wght@0,400;0,500;1,400&display=swap" rel="stylesheet">
+
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:        #FAF5EC;
+      --surface:   #F2E8D2;
+      --surface2:  #E6D8BA;
+      --primary:   #1E0C04;
+      --primary2:  #3A1E0A;
+      --accent:    #B46A20;
+      --gold:      #C89010;
+      --gold-lt:   #EAC030;
+      --cookie:    #D4883A;
+      --text:      #1A0A04;
+      --muted:     #7A5A38;
+      --border:    #C8B490;
+      --green:     #3A6E45;
+      --tab-h:     66px;
+    }
+
+    html { height: 100%; height: -webkit-fill-available; }
+    body {
+      height: 100%; min-height: -webkit-fill-available;
+      overflow: hidden; background: var(--bg);
+      color: var(--text); font-family: 'Lora', Georgia, serif;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    #app { display: flex; flex-direction: column; height: 100%; height: -webkit-fill-available; }
+
+    /* ─── HEADER ─── */
+    .hdr {
+      flex-shrink: 0;
+      background: var(--primary);
+      padding: calc(13px + env(safe-area-inset-top,0px)) 20px 13px;
+      text-align: center;
+      border-bottom: 1px solid var(--primary2);
+    }
+    .hdr-title {
+      font-family: 'Playfair Display', serif;
+      font-size: 20px; font-weight: 700;
+      color: #F5EAD2; letter-spacing: .3px;
+    }
+    .hdr-title em { color: var(--gold-lt); font-style: normal; }
+
+    /* ─── SCREENS ─── */
+    .screens { flex: 1; overflow: hidden; position: relative; }
+    .screen {
+      position: absolute; inset: 0;
+      overflow-y: auto; overflow-x: hidden;
+      -webkit-overflow-scrolling: touch; display: none;
+    }
+    .screen.active       { display: block; }
+    .screen.flex-screen  { display: none; flex-direction: column; }
+    .screen.flex-screen.active { display: flex; }
+
+    /* ─── TAB BAR ─── */
+    .tabbar {
+      flex-shrink: 0;
+      height: calc(var(--tab-h) + env(safe-area-inset-bottom,0px));
+      padding-bottom: env(safe-area-inset-bottom,0px);
+      background: var(--primary); display: flex;
+      border-top: 1px solid var(--primary2);
+    }
+    .tab {
+      flex: 1; background: none; border: none;
+      color: #54321A; cursor: pointer;
+      display: flex; flex-direction: column;
+      align-items: center; justify-content: center;
+      gap: 3px; padding: 6px 0;
+      -webkit-tap-highlight-color: transparent;
+      transition: color .18s;
+    }
+    .tab.active { color: var(--gold-lt); }
+    .tab-icon  { font-size: 22px; line-height: 1; }
+    .tab-label { font-size: 10px; text-transform: uppercase; letter-spacing: .9px; font-family: 'Lora', serif; }
+
+    /* ─── FORM GLOBALS ─── */
+    .pad { padding: 20px 16px calc(32px + env(safe-area-inset-bottom,0px)); }
+    .scr-h { font-family: 'Playfair Display', serif; font-size: 24px; font-weight: 700; color: var(--primary); margin-bottom: 3px; }
+    .scr-s { font-size: 13px; color: var(--muted); font-style: italic; margin-bottom: 24px; }
+    .fsec  { margin-bottom: 22px; }
+    .flbl  { display: block; font-size: 10px; font-weight: 600; text-transform: uppercase; letter-spacing: 1.4px; color: var(--muted); margin-bottom: 8px; }
+    .tinp  {
+      width: 100%; padding: 13px 15px;
+      background: #fff; border: 1.5px solid var(--border);
+      border-radius: 10px; font-family: 'Lora', serif;
+      font-size: 15px; color: var(--text); outline: none;
+      -webkit-appearance: none;
+      transition: border-color .18s, box-shadow .18s;
+    }
+    .tinp:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(180,106,32,.13); }
+    textarea.tinp { resize: vertical; min-height: 110px; line-height: 1.65; }
+
+    /* Location */
+    .loc-row { display: flex; gap: 8px; margin-bottom: 10px; }
+    .loc-row .tinp { flex: 1; }
+    .btn-find {
+      padding: 13px 18px; background: var(--accent); color: #fff;
+      border: none; border-radius: 10px; font-family: 'Lora', serif;
+      font-size: 14px; cursor: pointer; flex-shrink: 0;
+      -webkit-tap-highlight-color: transparent; transition: background .18s;
+    }
+    .btn-find:active { background: var(--primary); }
+    .map-wrap { border-radius: 12px; overflow: hidden; border: 1.5px solid var(--border); box-shadow: 0 2px 8px rgba(30,12,4,.09); }
+    #review-map { height: 210px; width: 100%; }
+    .map-hint { font-size: 12px; color: var(--muted); font-style: italic; margin-top: 8px; }
+
+    /* ─── HALF-STAR RATING ─── */
+    .star-widget { display: flex; align-items: center; gap: 12px; }
+    .star-row { display: flex; gap: 4px; }
+    .i-star {
+      position: relative; display: inline-block;
+      font-size: 44px; line-height: 1; cursor: pointer;
+      -webkit-tap-highlight-color: transparent;
+      transition: transform .08s;
+    }
+    .i-star:active { transform: scale(.9); }
+    .i-star-bg { color: var(--border); display: block; }
+    .i-star-fg {
+      position: absolute; top: 0; left: 0;
+      color: var(--gold); display: block;
+      clip-path: inset(0 100% 0 0);
+      transition: clip-path .12s ease;
+      pointer-events: none;
+    }
+    .i-star-l, .i-star-r {
+      position: absolute; top: 0; bottom: 0; width: 50%;
+    }
+    .i-star-l { left: 0; }
+    .i-star-r { right: 0; }
+    .star-val-label {
+      font-family: 'Playfair Display', serif;
+      font-size: 22px; font-weight: 700;
+      color: var(--accent); min-width: 54px;
+    }
+
+    /* ─── DRINK CHIPS ─── */
+    .chip-grid { display: flex; flex-wrap: wrap; gap: 8px; }
+    .chip {
+      padding: 9px 15px; background: #fff;
+      border: 1.5px solid var(--border); border-radius: 22px;
+      font-family: 'Lora', serif; font-size: 13px; color: var(--muted);
+      cursor: pointer; -webkit-tap-highlight-color: transparent; transition: all .15s;
+    }
+    .chip.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+
+    /* Price */
+    .price-row { display: flex; gap: 10px; }
+    .curr-sel  { width: 84px; flex-shrink: 0; }
+
+    /* Photos */
+    .upload-zone {
+      background: #fff; border: 2px dashed var(--border);
+      border-radius: 12px; padding: 28px 16px; text-align: center;
+      cursor: pointer; -webkit-tap-highlight-color: transparent; transition: border-color .18s;
+    }
+    .upload-zone:active { border-color: var(--accent); }
+    .uzone-ico { font-size: 34px; margin-bottom: 6px; }
+    .uzone-txt { font-size: 13px; color: var(--muted); font-style: italic; }
+    .photo-grid { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 12px; }
+    .pthumb { position: relative; width: 78px; height: 78px; }
+    .pthumb img { width: 100%; height: 100%; object-fit: cover; border-radius: 10px; display: block; }
+    .pdel {
+      position: absolute; top: -7px; right: -7px; width: 22px; height: 22px;
+      background: var(--accent); color: #fff; border: none; border-radius: 50%;
+      font-size: 12px; font-weight: 700; cursor: pointer;
+      display: flex; align-items: center; justify-content: center;
+      box-shadow: 0 1px 4px rgba(0,0,0,.22);
+    }
+
+    /* Submit */
+    .btn-submit {
+      width: 100%; padding: 17px; background: var(--primary); color: #F5EAD2;
+      border: none; border-radius: 14px; font-family: 'Playfair Display', serif;
+      font-size: 18px; font-weight: 700; cursor: pointer; letter-spacing: .3px;
+      -webkit-tap-highlight-color: transparent; transition: background .2s, transform .1s;
+    }
+    .btn-submit:active { background: var(--accent); transform: scale(.98); }
+
+    /* ─── LEADERBOARD ─── */
+    .bcard {
+      background: #fff; border-radius: 14px; margin-bottom: 12px;
+      border: 1.5px solid var(--border); display: flex; align-items: stretch;
+      overflow: hidden; cursor: pointer; -webkit-tap-highlight-color: transparent;
+      box-shadow: 0 1px 5px rgba(30,12,4,.07); transition: transform .12s;
+    }
+    .bcard:active { transform: scale(.97); }
+    .brank {
+      width: 54px; flex-shrink: 0;
+      display: flex; flex-direction: column;
+      align-items: center; justify-content: center; padding: 14px 8px; gap: 2px;
+    }
+    .bcard.r1 .brank { background: linear-gradient(160deg,#EEC028,#B07808); }
+    .bcard.r2 .brank { background: linear-gradient(160deg,#DADADA,#9A9A9A); }
+    .bcard.r3 .brank { background: linear-gradient(160deg,#E09858,#905020); }
+    .bcard.rn .brank { background: var(--surface); }
+    .brank-med { font-size: 22px; line-height: 1; }
+    .brank-num { font-family: 'Playfair Display', serif; font-size: 20px; font-weight: 700; color: var(--muted); line-height: 1; }
+    .bcard.r1 .brank-num, .bcard.r2 .brank-num, .bcard.r3 .brank-num { color: #fff; }
+    .binfo { flex: 1; padding: 13px 12px; min-width: 0; }
+    .bname { font-family: 'Playfair Display', serif; font-size: 16px; font-weight: 600; color: var(--primary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-bottom: 5px; }
+    .bmeta { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; margin-bottom: 4px; }
+    .bbadge { background: var(--surface); border-radius: 10px; padding: 2px 8px; font-size: 11px; color: var(--muted); }
+    .bsnip { font-size: 12px; color: var(--muted); font-style: italic; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .bscore { padding: 13px 16px 13px 4px; display: flex; flex-direction: column; align-items: center; justify-content: center; flex-shrink: 0; }
+    .bscore-n { font-family: 'Playfair Display', serif; font-size: 24px; font-weight: 700; color: var(--accent); line-height: 1; }
+    .bscore-d { font-size: 11px; color: var(--muted); }
+
+    /* Empty state */
+    .empty { padding: 56px 24px; text-align: center; }
+    .empty-ico  { font-size: 70px; margin-bottom: 14px; }
+    .empty-ttl  { font-family: 'Playfair Display', serif; font-size: 22px; font-weight: 700; color: var(--primary); margin-bottom: 8px; }
+    .empty-body { font-size: 14px; color: var(--muted); line-height: 1.65; max-width: 220px; margin: 0 auto 24px; }
+    .btn-cta    { padding: 13px 28px; background: var(--accent); color: #fff; border: none; border-radius: 10px; font-family: 'Playfair Display', serif; font-size: 16px; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+
+    /* ─── MAPS ─── */
+    #main-map    { flex: 1; width: 100%; }
+    #discover-map { height: 200px; width: 100%; }
+
+    /* ─── DISCOVER TAB ─── */
+    .ai-card {
+      background: var(--primary); color: #F5EAD2;
+      border-radius: 14px; padding: 16px 18px; margin-bottom: 20px;
+      position: relative; overflow: hidden;
+    }
+    .ai-card::before {
+      content: '✨';
+      position: absolute; top: -8px; right: 10px;
+      font-size: 64px; opacity: .08;
+    }
+    .ai-card-label { font-size: 10px; text-transform: uppercase; letter-spacing: 1.3px; color: var(--gold-lt); margin-bottom: 8px; font-weight: 600; }
+    .ai-card-text  { font-size: 14px; line-height: 1.7; color: #EAD8BC; font-style: italic; }
+    .ai-card-text.placeholder { color: #7A5A3A; font-style: normal; }
+
+    .disc-controls { display: flex; gap: 10px; align-items: center; margin-bottom: 16px; flex-wrap: wrap; }
+    .radius-select { flex: 1; min-width: 140px; }
+    .btn-load {
+      padding: 12px 20px; background: var(--accent); color: #fff;
+      border: none; border-radius: 10px; font-family: 'Lora', serif;
+      font-size: 14px; cursor: pointer; white-space: nowrap;
+      -webkit-tap-highlight-color: transparent; transition: background .18s;
+      display: flex; align-items: center; gap: 6px;
+    }
+    .btn-load:active { background: var(--primary); }
+    .btn-load.loading { opacity: .7; pointer-events: none; }
+
+    .btn-ai {
+      width: 100%; padding: 13px; background: var(--primary2); color: #F5EAD2;
+      border: none; border-radius: 10px; font-family: 'Playfair Display', serif;
+      font-size: 15px; cursor: pointer; margin-bottom: 16px;
+      display: flex; align-items: center; justify-content: center; gap: 8px;
+      -webkit-tap-highlight-color: transparent; transition: background .18s;
+    }
+    .btn-ai:active { background: var(--accent); }
+    .btn-ai.loading { opacity: .7; pointer-events: none; }
+
+    .disc-section-title {
+      font-family: 'Playfair Display', serif;
+      font-size: 16px; font-weight: 600; color: var(--primary);
+      margin-bottom: 12px; padding-bottom: 6px;
+      border-bottom: 1.5px solid var(--border);
+    }
+
+    .disc-card {
+      background: #fff; border-radius: 12px;
+      border: 1.5px solid var(--border); padding: 14px 15px;
+      margin-bottom: 10px; display: flex; align-items: flex-start; gap: 12px;
+    }
+    .disc-card-icon { font-size: 28px; flex-shrink: 0; margin-top: 2px; }
+    .disc-card-info { flex: 1; min-width: 0; }
+    .disc-card-name { font-family: 'Playfair Display', serif; font-size: 15px; font-weight: 600; color: var(--primary); margin-bottom: 3px; }
+    .disc-card-addr { font-size: 12px; color: var(--muted); margin-bottom: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .disc-card-meta { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+    .disc-dist { font-size: 12px; color: var(--muted); background: var(--surface); padding: 2px 8px; border-radius: 10px; }
+    .disc-reviewed { font-size: 12px; color: var(--green); background: #EAF4EE; padding: 2px 8px; border-radius: 10px; }
+    .btn-review-it {
+      font-size: 12px; padding: 5px 12px;
+      background: var(--accent); color: #fff;
+      border: none; border-radius: 8px; cursor: pointer;
+      font-family: 'Lora', serif;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    .api-key-wrap {
+      background: var(--surface); border-radius: 10px;
+      padding: 12px 14px; margin-bottom: 16px;
+    }
+    .api-key-wrap p { font-size: 12px; color: var(--muted); margin-bottom: 8px; font-style: italic; }
+    .api-key-row { display: flex; gap: 8px; }
+    .api-key-row .tinp { font-size: 13px; padding: 9px 12px; }
+    .btn-save-key { padding: 9px 14px; background: var(--accent); color: #fff; border: none; border-radius: 8px; font-size: 13px; cursor: pointer; flex-shrink: 0; }
+
+    /* ─── SHEET / MODAL ─── */
+    .overlay {
+      position: fixed; inset: 0; z-index: 600;
+      background: rgba(18,6,2,.68);
+      opacity: 0; pointer-events: none;
+      transition: opacity .28s;
+      backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px);
+    }
+    .overlay.open { opacity: 1; pointer-events: all; }
+    .sheet {
+      position: absolute; bottom: 0; left: 0; right: 0;
+      background: var(--bg); border-radius: 22px 22px 0 0;
+      max-height: 90vh; overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+      padding-bottom: calc(20px + env(safe-area-inset-bottom,0px));
+      transform: translateY(105%);
+      transition: transform .3s cubic-bezier(.32,.72,0,1);
+    }
+    .overlay.open .sheet { transform: translateY(0); }
+    .sheet-handle { width: 36px; height: 4px; background: var(--border); border-radius: 2px; margin: 14px auto 8px; }
+    .sheet-head { padding: 6px 20px 16px; border-bottom: 1px solid var(--border); position: relative; }
+    .sheet-close { position: absolute; top: 0; right: 16px; width: 32px; height: 32px; background: var(--surface2); border: none; border-radius: 50%; font-size: 16px; color: var(--muted); cursor: pointer; display: flex; align-items: center; justify-content: center; }
+    .sheet-name { font-family: 'Playfair Display', serif; font-size: 22px; font-weight: 700; color: var(--primary); padding-right: 44px; margin-bottom: 4px; }
+    .sheet-addr { font-size: 13px; color: var(--muted); }
+    .sheet-body { padding: 18px 20px; }
+    .ssec { margin-bottom: 20px; }
+    .slbl { font-size: 10px; text-transform: uppercase; letter-spacing: 1.3px; color: var(--muted); font-weight: 600; margin-bottom: 8px; }
+    .spills { display: flex; gap: 10px; flex-wrap: wrap; }
+    .spill { background: var(--surface); border-radius: 20px; padding: 9px 16px; font-size: 14px; color: var(--text); }
+    .srev  { font-size: 15px; line-height: 1.78; color: var(--text); font-style: italic; }
+    .sdate { font-size: 12px; color: var(--muted); margin-top: 8px; font-style: italic; }
+    .sphotos { display: flex; gap: 10px; overflow-x: auto; -webkit-overflow-scrolling: touch; padding-bottom: 4px; }
+    .sphotos img { width: 130px; height: 130px; object-fit: cover; border-radius: 12px; flex-shrink: 0; }
+    .btn-del {
+      width: 100%; padding: 13px; background: none; color: #B03030;
+      border: 1.5px solid #B03030; border-radius: 10px;
+      font-family: 'Lora', serif; font-size: 14px; cursor: pointer; margin-top: 18px;
+      -webkit-tap-highlight-color: transparent; transition: all .18s;
+    }
+    .btn-del.confirm { background: #B03030; color: #fff; }
+
+    /* ─── TOAST ─── */
+    .toast {
+      position: fixed;
+      left: 50%; bottom: calc(var(--tab-h) + 20px + env(safe-area-inset-bottom,0px));
+      transform: translateX(-50%) translateY(14px);
+      background: var(--primary); color: #F5EAD2;
+      padding: 11px 22px; border-radius: 24px;
+      font-family: 'Lora', serif; font-size: 14px;
+      opacity: 0; pointer-events: none;
+      transition: opacity .22s, transform .22s;
+      z-index: 900; white-space: nowrap; max-width: calc(100vw - 40px);
+    }
+    .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+    /* ─── SPLASH ─── */
+    #splash {
+      position: fixed; inset: 0; z-index: 9999;
+      background: var(--primary);
+      display: flex; flex-direction: column;
+      align-items: center; justify-content: center;
+      transition: opacity .6s ease;
+    }
+    #splash.gone { opacity: 0; pointer-events: none; }
+    .splash-icons { font-size: 64px; letter-spacing: 6px; animation: float 2.4s ease-in-out infinite; }
+    .splash-ttl {
+      font-family: 'Playfair Display', serif;
+      font-size: 30px; font-weight: 700; color: #F5EAD2;
+      margin-top: 14px; letter-spacing: .3px; text-align: center;
+    }
+    .splash-ttl em { color: var(--gold-lt); font-style: normal; }
+    .splash-sub  { font-size: 13px; color: #6A4822; margin-top: 8px; font-style: italic; }
+    .splash-bar  { width: 44px; height: 3px; background: var(--primary2); border-radius: 2px; margin-top: 42px; overflow: hidden; }
+    .splash-bar::after { content: ''; display: block; width: 40%; height: 100%; background: var(--gold-lt); border-radius: 2px; animation: bar 1.2s ease-in-out infinite; }
+    @keyframes float { 0%,100%{transform:translateY(0)} 50%{transform:translateY(-10px)} }
+    @keyframes bar   { 0%{transform:translateX(-120%)} 100%{transform:translateX(380%)} }
+
+    /* ─── MISC ─── */
+    * { -ms-overflow-style: none; scrollbar-width: none; }
+    *::-webkit-scrollbar { display: none; }
+    .divider { height: 1px; background: var(--border); margin: 20px 0; }
+
+    /* Leaflet popups */
+    .leaflet-popup-content-wrapper { font-family: 'Lora', serif; border-radius: 12px; box-shadow: 0 4px 20px rgba(30,12,4,.22); }
+    .leaflet-popup-content { margin: 13px 16px; }
+    .ppop-name { font-family: 'Playfair Display', serif; font-size: 15px; font-weight: 700; margin-bottom: 4px; }
+    .ppop-addr { font-size: 12px; color: #7A5C3A; margin-bottom: 6px; }
+    .ppop-btn  { display: inline-block; padding: 7px 16px; background: #B46A20; color: #fff; border: none; border-radius: 8px; font-size: 13px; font-family: 'Lora', serif; cursor: pointer; }
+
+    /* Half-star display (read-only, used in leaderboard/sheet) */
+    .stars-ro { display: inline-flex; gap: 1px; vertical-align: middle; }
+    .s-ro { position: relative; display: inline-block; color: var(--border); line-height: 1; }
+    .s-ro.full { color: var(--gold); }
+    .s-ro.half {
+      background: linear-gradient(to right, var(--gold) 50%, var(--border) 50%);
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+      background-clip: text; color: transparent;
+    }
+  </style>
+</head>
+<body>
+
+<!-- Splash -->
+<div id="splash">
+  <div class="splash-icons">☕🍪</div>
+  <div class="splash-ttl">Coffee<em> with </em>Cookie</div>
+  <div class="splash-sub">Your Gloucester coffee guide</div>
+  <div class="splash-bar"></div>
+</div>
+
+<!-- App -->
+<div id="app">
+
+  <header class="hdr">
+    <div class="hdr-title">Coffee<em> with </em>Cookie ☕🍪</div>
+  </header>
+
+  <div class="screens">
+
+    <!-- ════════════════ REVIEW SCREEN ════════════════ -->
+    <div class="screen active" id="scr-review">
+      <div class="pad">
+        <div class="scr-h">New Review</div>
+        <div class="scr-s">Tell the world about your coffee experience</div>
+
+        <div class="fsec">
+          <label class="flbl" for="f-name">Coffee Shop Name</label>
+          <input class="tinp" id="f-name" type="text" placeholder="e.g. Café Rene, Gloucester">
+        </div>
+
+        <div class="fsec">
+          <label class="flbl">Location</label>
+          <div class="loc-row">
+            <input class="tinp" id="f-search" type="text" placeholder="Search address or café name…">
+            <button class="btn-find" onclick="doSearch()">Find</button>
+          </div>
+          <div class="map-wrap"><div id="review-map"></div></div>
+          <div class="map-hint">📍 Tap the map to pin the exact spot</div>
+          <input type="hidden" id="f-lat">
+          <input type="hidden" id="f-lng">
+          <input type="hidden" id="f-addr">
+        </div>
+
+        <!-- Half-star rating -->
+        <div class="fsec">
+          <label class="flbl">Your Rating</label>
+          <div class="star-widget">
+            <div class="star-row" id="star-interactive"></div>
+            <div class="star-val-label" id="star-val-label"></div>
+          </div>
+        </div>
+
+        <div class="fsec">
+          <label class="flbl">Drink Ordered</label>
+          <div class="chip-grid" id="drink-grid"></div>
+        </div>
+
+        <div class="fsec">
+          <label class="flbl">Price Paid</label>
+          <div class="price-row">
+            <select class="tinp curr-sel" id="f-curr">
+              <option>£</option><option>$</option><option>€</option>
+              <option>A$</option><option>¥</option><option>CHF</option>
+            </select>
+            <input class="tinp" id="f-price" type="number" placeholder="3.50" step="0.01" min="0">
+          </div>
+        </div>
+
+        <div class="fsec">
+          <label class="flbl" for="f-review">Your Review</label>
+          <textarea class="tinp" id="f-review" placeholder="Describe the experience — coffee quality, ambience, service, value…"></textarea>
+        </div>
+
+        <div class="fsec">
+          <label class="flbl">Photos</label>
+          <div class="upload-zone" onclick="document.getElementById('f-photos').click()">
+            <div class="uzone-ico">📷</div>
+            <div class="uzone-txt">Tap to add photos from your library</div>
+          </div>
+          <input type="file" id="f-photos" accept="image/*" multiple hidden onchange="handlePhotos(event)">
+          <div class="photo-grid" id="photo-grid"></div>
+        </div>
+
+        <button class="btn-submit" onclick="submitReview()">☕  Save Review</button>
+      </div>
+    </div>
+
+    <!-- ════════════════ LEADERBOARD SCREEN ════════════════ -->
+    <div class="screen" id="scr-board">
+      <div class="pad">
+        <div class="scr-h">Top Rated Spots</div>
+        <div class="scr-s">Your ranked Gloucester coffee destinations</div>
+        <div id="board-list"></div>
+      </div>
+    </div>
+
+    <!-- ════════════════ MAP SCREEN ════════════════ -->
+    <div class="screen flex-screen" id="scr-map">
+      <div id="main-map"></div>
+    </div>
+
+    <!-- ════════════════ DISCOVER SCREEN ════════════════ -->
+    <div class="screen" id="scr-discover">
+      <div class="pad">
+        <div class="scr-h">Discover</div>
+        <div class="scr-s">Find your next favourite coffee spot near Gloucester</div>
+
+        <!-- AI Insight card -->
+        <div class="ai-card" id="ai-card">
+          <div class="ai-card-label">✨ AI Insight</div>
+          <div class="ai-card-text placeholder" id="ai-card-text">
+            Load nearby cafés then tap "Get AI Recommendations" for personalised suggestions based on your review history.
+          </div>
+        </div>
+
+        <!-- API key (shown only if window.storage unavailable = standalone mode) -->
+        <div class="api-key-wrap" id="api-key-wrap" style="display:none">
+          <p>Enter your Anthropic API key to unlock AI recommendations (standalone mode):</p>
+          <div class="api-key-row">
+            <input class="tinp" id="api-key-inp" type="password" placeholder="sk-ant-…">
+            <button class="btn-save-key" onclick="saveApiKey()">Save</button>
+          </div>
+        </div>
+
+        <!-- Controls -->
+        <div class="disc-controls">
+          <select class="tinp radius-select" id="disc-radius">
+            <option value="1000">Within 1 km</option>
+            <option value="2500">Within 2.5 km</option>
+            <option value="5000" selected>Within 5 km</option>
+            <option value="10000">Within 10 km</option>
+          </select>
+          <button class="btn-load" id="btn-load" onclick="loadNearbyCafes()">
+            <span>🔍</span><span>Search Nearby</span>
+          </button>
+        </div>
+
+        <!-- Discover Map -->
+        <div class="fsec">
+          <div class="disc-section-title">Nearby Coffee Map</div>
+          <div class="map-wrap"><div id="discover-map"></div></div>
+        </div>
+
+        <!-- AI button -->
+        <button class="btn-ai" id="btn-ai" onclick="getAIRecs()">
+          ✨ Get AI Recommendations
+        </button>
+
+        <!-- Nearby list -->
+        <div id="disc-list">
+          <div class="empty" style="padding:30px 0">
+            <div class="empty-ico" style="font-size:48px">🔍</div>
+            <div class="empty-ttl" style="font-size:18px">No results yet</div>
+            <div class="empty-body">Tap "Search Nearby" to find coffee shops around Gloucester.</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </div><!-- /screens -->
+
+  <!-- Tab Bar -->
+  <nav class="tabbar">
+    <button class="tab active" id="tb-review"   onclick="goTab('review')">
+      <span class="tab-icon">✍️</span><span class="tab-label">Review</span>
+    </button>
+    <button class="tab" id="tb-board"    onclick="goTab('board')">
+      <span class="tab-icon">🏆</span><span class="tab-label">Ranks</span>
+    </button>
+    <button class="tab" id="tb-map"      onclick="goTab('map')">
+      <span class="tab-icon">🗺️</span><span class="tab-label">Map</span>
+    </button>
+    <button class="tab" id="tb-discover" onclick="goTab('discover')">
+      <span class="tab-icon">✨</span><span class="tab-label">Discover</span>
+    </button>
+  </nav>
+
+</div><!-- /app -->
+
+<!-- Detail Sheet -->
+<div class="overlay" id="overlay" onclick="maybeClose(event)">
+  <div class="sheet" id="sheet">
+    <div class="sheet-handle"></div>
+    <div class="sheet-head">
+      <div class="sheet-name" id="m-name"></div>
+      <div class="sheet-addr" id="m-addr"></div>
+      <button class="sheet-close" onclick="closeSheet()">✕</button>
+    </div>
+    <div class="sheet-body">
+      <div class="ssec">
+        <div class="slbl">Rating</div>
+        <div id="m-stars" style="font-size:28px"></div>
+        <div id="m-rating-text" style="font-size:12px;color:var(--muted);margin-top:4px"></div>
+      </div>
+      <div class="ssec">
+        <div class="slbl">Order Details</div>
+        <div class="spills">
+          <div class="spill" id="m-drink"></div>
+          <div class="spill" id="m-price"></div>
+        </div>
+      </div>
+      <div class="ssec" id="m-photo-sec">
+        <div class="slbl">Photos</div>
+        <div class="sphotos" id="m-photos"></div>
+      </div>
+      <div class="ssec">
+        <div class="slbl">Review</div>
+        <div class="srev"  id="m-rev"></div>
+        <div class="sdate" id="m-date"></div>
+      </div>
+      <button class="btn-del" id="del-btn" onclick="tryDelete()">🗑  Delete Review</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script>
+// ══════════════════════════════════════════════════
+//  CONSTANTS
+// ══════════════════════════════════════════════════
+const GLOUCESTER = { lat: 51.8642, lng: -2.2382 };
+
+const DRINKS = [
+  'Espresso','Americano','Flat White','Latte','Cappuccino',
+  'Macchiato','Cortado','Pour Over','Cold Brew','Iced Latte',
+  'Mocha','Matcha Latte','Hot Choc','Chai Latte','Other'
+];
+
+// ══════════════════════════════════════════════════
+//  STATE
+// ══════════════════════════════════════════════════
+let reviews       = [];
+let ratingVal     = 0;
+let drinkVal      = null;
+let photos        = [];
+let reviewMap     = null, reviewPin = null;
+let mainMap       = null, mainPins  = [];
+let discMap       = null, discPins  = [];
+let mainMapReady  = false;
+let discMapReady  = false;
+let nearbyCafes   = [];
+let openId        = null;
+let delConfirm    = false;
+let anthropicKey  = '';
+
+const IN_ARTIFACT = typeof window.storage !== 'undefined';
+
+// ══════════════════════════════════════════════════
+//  STORAGE
+// ══════════════════════════════════════════════════
+async function loadData() {
+  try {
+    if (IN_ARTIFACT) {
+      try { const r = await window.storage.get('cwc-v1'); reviews = r ? JSON.parse(r.value) : []; } catch { reviews = []; }
+    } else {
+      reviews = JSON.parse(localStorage.getItem('cwc-v1') || '[]');
+      anthropicKey = localStorage.getItem('cwc-key') || '';
+    }
+  } catch { reviews = []; }
+}
+
+async function saveData() {
+  try {
+    const json = JSON.stringify(reviews);
+    if (IN_ARTIFACT) await window.storage.set('cwc-v1', json);
+    else localStorage.setItem('cwc-v1', json);
+  } catch { toast('⚠️ Save failed — try removing large photos'); }
+}
+
+function saveApiKey() {
+  anthropicKey = document.getElementById('api-key-inp').value.trim();
+  if (!IN_ARTIFACT) localStorage.setItem('cwc-key', anthropicKey);
+  toast('✅ API key saved');
+}
+
+// ══════════════════════════════════════════════════
+//  BOOT
+// ══════════════════════════════════════════════════
+async function boot() {
+  await loadData();
+  buildDrinks();
+  setupStarWidget();
+  initReviewMap();
+  renderBoard();
+
+  // Show API key input in standalone mode
+  if (!IN_ARTIFACT) {
+    document.getElementById('api-key-wrap').style.display = 'block';
+    if (anthropicKey) document.getElementById('api-key-inp').value = anthropicKey;
+  }
+
+  setTimeout(() => document.getElementById('splash').classList.add('gone'), 1700);
+}
+
+function buildDrinks() {
+  document.getElementById('drink-grid').innerHTML = DRINKS.map(d =>
+    `<div class="chip" data-d="${d}" onclick="pickDrink('${d}')">${d}</div>`
+  ).join('');
+}
+
+// ══════════════════════════════════════════════════
+//  HALF-STAR RATING WIDGET
+// ══════════════════════════════════════════════════
+function setupStarWidget() {
+  const row = document.getElementById('star-interactive');
+  row.innerHTML = '';
+  for (let i = 1; i <= 5; i++) {
+    const star = document.createElement('div');
+    star.className = 'i-star';
+    star.dataset.idx = i;
+    star.innerHTML = `
+      <span class="i-star-bg">★</span>
+      <span class="i-star-fg">★</span>
+      <div class="i-star-l" data-v="${i - 0.5}"></div>
+      <div class="i-star-r" data-v="${i}"></div>
+    `;
+    star.querySelector('.i-star-l').addEventListener('click', e => { e.stopPropagation(); setRating(i - 0.5); });
+    star.querySelector('.i-star-r').addEventListener('click', e => { e.stopPropagation(); setRating(i); });
+    row.appendChild(star);
+  }
+}
+
+function setRating(val) {
+  ratingVal = val;
+  document.querySelectorAll('.i-star').forEach((star, i) => {
+    const fg  = star.querySelector('.i-star-fg');
+    const idx = i + 1;
+    if      (val >= idx)       fg.style.clipPath = 'inset(0 0%   0 0)'; // full
+    else if (val >= idx - 0.5) fg.style.clipPath = 'inset(0 50%  0 0)'; // half
+    else                        fg.style.clipPath = 'inset(0 100% 0 0)'; // empty
+  });
+  const lbl = document.getElementById('star-val-label');
+  lbl.textContent = val > 0 ? `${val} / 5` : '';
+}
+
+// Read-only star HTML (for leaderboard, modal)
+function starsRO(rating, size = 18) {
+  return Array.from({length: 5}, (_, i) => {
+    const idx = i + 1;
+    let cls = 'empty';
+    if (rating >= idx)       cls = 'full';
+    else if (rating >= idx - 0.5) cls = 'half';
+    return `<span class="s-ro ${cls}" style="font-size:${size}px">★</span>`;
+  }).join('');
+}
+
+// ══════════════════════════════════════════════════
+//  REVIEW MAP (Gloucester centred)
+// ══════════════════════════════════════════════════
+function initReviewMap() {
+  reviewMap = L.map('review-map', { center: [GLOUCESTER.lat, GLOUCESTER.lng], zoom: 14, zoomControl: false });
+  L.control.zoom({ position: 'bottomright' }).addTo(reviewMap);
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    attribution: '© <a href="https://openstreetmap.org/copyright">OpenStreetMap</a>'
+  }).addTo(reviewMap);
+
+  reviewMap.on('click', e => { dropPin(e.latlng.lat, e.latlng.lng); reverseGeo(e.latlng.lat, e.latlng.lng); });
+
+  navigator.geolocation?.getCurrentPosition(
+    p => reviewMap.setView([p.coords.latitude, p.coords.longitude], 15),
+    null, { timeout: 6000 }
+  );
+}
+
+function dropPin(lat, lng) {
+  if (reviewPin) reviewMap.removeLayer(reviewPin);
+  reviewPin = L.marker([lat, lng]).addTo(reviewMap);
+  document.getElementById('f-lat').value = lat;
+  document.getElementById('f-lng').value = lng;
+}
+
+async function reverseGeo(lat, lng) {
+  try {
+    const r = await fetch(`https://nominatim.openstreetmap.org/reverse?lat=${lat}&lon=${lng}&format=json`);
+    const d = await r.json();
+    if (d.display_name) {
+      const s = d.display_name.split(',').slice(0,3).join(', ');
+      document.getElementById('f-addr').value = s;
+      document.getElementById('f-search').placeholder = s;
+    }
+  } catch {}
+}
+
+async function doSearch() {
+  const q = document.getElementById('f-search').value.trim();
+  if (!q) return;
+  toast('Searching…');
+  try {
+    const r = await fetch(`https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(q + ' Gloucester')}&format=json&limit=1`);
+    const d = await r.json();
+    if (!d.length) { toast('Not found — try a broader search'); return; }
+    const { lat, lon, display_name } = d[0];
+    reviewMap.setView([+lat, +lon], 17);
+    dropPin(+lat, +lon);
+    const s = display_name.split(',').slice(0,3).join(', ');
+    document.getElementById('f-addr').value = s;
+    document.getElementById('f-search').value = '';
+    document.getElementById('f-search').placeholder = s;
+    toast('📍 Location found!');
+  } catch { toast('Search failed — check your connection'); }
+}
+
+// ══════════════════════════════════════════════════
+//  FORM INTERACTIONS
+// ══════════════════════════════════════════════════
+function pickDrink(d) {
+  drinkVal = d;
+  document.querySelectorAll('#drink-grid .chip').forEach(c => c.classList.toggle('on', c.dataset.d === d));
+}
+
+// ══════════════════════════════════════════════════
+//  PHOTOS
+// ══════════════════════════════════════════════════
+function handlePhotos(e) {
+  [...e.target.files].forEach(f => compress(f, b64 => { photos.push(b64); renderPhotoGrid(); }));
+  e.target.value = '';
+}
+
+function compress(file, cb) {
+  const reader = new FileReader();
+  reader.onload = ev => {
+    const img = new Image();
+    img.onload = () => {
+      const MAX = 960; let w = img.width, h = img.height;
+      if (w > MAX || h > MAX) { if (w > h) { h = h * MAX / w; w = MAX; } else { w = w * MAX / h; h = MAX; } }
+      const c = document.createElement('canvas'); c.width = w; c.height = h;
+      c.getContext('2d').drawImage(img, 0, 0, w, h);
+      cb(c.toDataURL('image/jpeg', 0.78));
+    };
+    img.src = ev.target.result;
+  };
+  reader.readAsDataURL(file);
+}
+
+function renderPhotoGrid() {
+  document.getElementById('photo-grid').innerHTML = photos.map((src, i) => `
+    <div class="pthumb"><img src="${src}" alt="Photo"><button class="pdel" onclick="removePhoto(${i})">✕</button></div>`
+  ).join('');
+}
+
+function removePhoto(i) { photos.splice(i, 1); renderPhotoGrid(); }
+
+// ══════════════════════════════════════════════════
+//  SUBMIT
+// ══════════════════════════════════════════════════
+async function submitReview() {
+  const name = document.getElementById('f-name').value.trim();
+  const rev  = document.getElementById('f-review').value.trim();
+  const lat  = document.getElementById('f-lat').value;
+  const lng  = document.getElementById('f-lng').value;
+  const addr = document.getElementById('f-addr').value;
+  const price= document.getElementById('f-price').value;
+  const curr = document.getElementById('f-curr').value;
+
+  if (!name) { toast('Please enter the shop name'); return; }
+  if (!ratingVal) { toast('Please give a star rating'); return; }
+  if (!rev)  { toast('Please write a review'); return; }
+
+  const review = {
+    id:       `${Date.now()}-${Math.random().toString(36).slice(2,6)}`,
+    shopName: name,
+    address:  addr || 'Gloucester area',
+    lat:      lat ? +lat : null,
+    lng:      lng ? +lng : null,
+    rating:   ratingVal,
+    drink:    drinkVal || 'Not specified',
+    price:    price ? +price : null,
+    currency: curr,
+    review:   rev,
+    photos:   [...photos],
+    date:     new Date().toISOString()
+  };
+
+  reviews.push(review);
+  await saveData();
+  resetForm();
+  renderBoard();
+  if (mainMapReady) updateMainMap();
+  toast('☕  Review saved!');
+  setTimeout(() => goTab('board'), 750);
+}
+
+function resetForm() {
+  ['f-name','f-price','f-review'].forEach(id => document.getElementById(id).value = '');
+  document.getElementById('f-search').value = '';
+  document.getElementById('f-search').placeholder = 'Search address or café name…';
+  document.getElementById('f-lat').value = '';
+  document.getElementById('f-lng').value = '';
+  document.getElementById('f-addr').value = '';
+  if (reviewPin) { reviewMap.removeLayer(reviewPin); reviewPin = null; }
+  ratingVal = 0; setRating(0);
+  drinkVal = null;
+  document.querySelectorAll('#drink-grid .chip').forEach(c => c.classList.remove('on'));
+  photos = []; renderPhotoGrid();
+}
+
+// ══════════════════════════════════════════════════
+//  LEADERBOARD
+// ══════════════════════════════════════════════════
+function renderBoard() {
+  const sorted = [...reviews].sort((a,b) => b.rating - a.rating || new Date(b.date) - new Date(a.date));
+  const el = document.getElementById('board-list');
+  if (!sorted.length) {
+    el.innerHTML = `<div class="empty">
+      <div class="empty-ico">☕🍪</div>
+      <div class="empty-ttl">No reviews yet</div>
+      <div class="empty-body">Start reviewing Gloucester's best coffee spots and they'll rank here.</div>
+      <button class="btn-cta" onclick="goTab('review')">Write First Review</button>
+    </div>`;
+    return;
+  }
+  el.innerHTML = sorted.map((r, i) => {
+    const rank = i + 1;
+    const cls  = rank === 1 ? 'r1' : rank === 2 ? 'r2' : rank === 3 ? 'r3' : 'rn';
+    const med  = rank === 1 ? '🥇' : rank === 2 ? '🥈' : rank === 3 ? '🥉' : null;
+    return `
+      <div class="bcard ${cls}" onclick="openSheet('${r.id}')">
+        <div class="brank">
+          ${med ? `<div class="brank-med">${med}</div>` : `<div class="brank-num">#${rank}</div>`}
+        </div>
+        <div class="binfo">
+          <div class="bname">${esc(r.shopName)}</div>
+          <div class="bmeta">
+            <span class="stars-ro">${starsRO(r.rating, 13)}</span>
+            <span class="bbadge">☕ ${esc(r.drink)}</span>
+            ${r.price ? `<span class="bbadge">${r.currency}${r.price.toFixed(2)}</span>` : ''}
+          </div>
+          <div class="bsnip">"${esc(r.review)}"</div>
+        </div>
+        <div class="bscore">
+          <div class="bscore-n">${r.rating}</div>
+          <div class="bscore-d">/ 5</div>
+        </div>
+      </div>`;
+  }).join('');
+}
+
+// ══════════════════════════════════════════════════
+//  DETAIL SHEET
+// ══════════════════════════════════════════════════
+function openSheet(id) {
+  const r = reviews.find(x => x.id === id);
+  if (!r) return;
+  openId = id; delConfirm = false; resetDelBtn();
+
+  document.getElementById('m-name').textContent = r.shopName;
+  document.getElementById('m-addr').textContent = '📍 ' + r.address;
+  document.getElementById('m-stars').innerHTML  = starsRO(r.rating, 28);
+  document.getElementById('m-rating-text').textContent = `${r.rating} out of 5`;
+  document.getElementById('m-drink').textContent = '☕ ' + r.drink;
+  document.getElementById('m-price').textContent = r.price ? `${r.currency}${r.price.toFixed(2)}` : 'Price not noted';
+  document.getElementById('m-rev').textContent  = `"${r.review}"`;
+  document.getElementById('m-date').textContent = new Date(r.date)
+    .toLocaleDateString('en-GB', { day:'numeric', month:'long', year:'numeric' });
+
+  const sec = document.getElementById('m-photo-sec');
+  const ph  = document.getElementById('m-photos');
+  if (r.photos?.length) {
+    sec.style.display = 'block';
+    ph.innerHTML = r.photos.map(src => `<img src="${src}" alt="Photo">`).join('');
+  } else { sec.style.display = 'none'; }
+
+  document.getElementById('overlay').classList.add('open');
+}
+
+function closeSheet() { document.getElementById('overlay').classList.remove('open'); openId = null; delConfirm = false; }
+function maybeClose(e) { if (e.target === document.getElementById('overlay')) closeSheet(); }
+
+function resetDelBtn() {
+  const b = document.getElementById('del-btn');
+  b.textContent = '🗑  Delete Review'; b.classList.remove('confirm');
+}
+
+async function tryDelete() {
+  if (!delConfirm) {
+    delConfirm = true;
+    const b = document.getElementById('del-btn');
+    b.textContent = 'Tap again to confirm deletion'; b.classList.add('confirm');
+    setTimeout(() => { delConfirm = false; resetDelBtn(); }, 3000);
+    return;
+  }
+  reviews = reviews.filter(r => r.id !== openId);
+  await saveData(); closeSheet(); renderBoard();
+  if (mainMapReady) updateMainMap();
+  toast('Review deleted');
+}
+
+// ══════════════════════════════════════════════════
+//  MAIN MAP (Gloucester centred)
+// ══════════════════════════════════════════════════
+function initMainMap() {
+  mainMap = L.map('main-map', { center: [GLOUCESTER.lat, GLOUCESTER.lng], zoom: 13, zoomControl: false });
+  L.control.zoom({ position: 'bottomright' }).addTo(mainMap);
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    attribution: '© <a href="https://openstreetmap.org/copyright">OpenStreetMap</a>'
+  }).addTo(mainMap);
+  mainMapReady = true;
+  updateMainMap();
+}
+
+function updateMainMap() {
+  mainPins.forEach(p => mainMap.removeLayer(p));
+  mainPins = [];
+  const geo = reviews.filter(r => r.lat && r.lng);
+  if (!geo.length) { mainMap.setView([GLOUCESTER.lat, GLOUCESTER.lng], 13); return; }
+  const bounds = [];
+  geo.forEach(r => {
+    const hue = r.rating >= 4 ? '#3A6E45' : r.rating >= 3 ? '#A88010' : '#B03030';
+    const icon = L.divIcon({
+      className: '',
+      html: `<div style="position:relative;width:38px;height:38px;background:${hue};border-radius:50% 50% 50% 0;transform:rotate(-45deg);border:3px solid #fff;box-shadow:0 3px 10px rgba(0,0,0,.3);">
+        <span style="position:absolute;top:50%;left:50%;transform:translate(-50%,-50%) rotate(45deg);font-size:13px;font-weight:800;color:#fff;font-family:Georgia,serif;text-shadow:0 1px 3px rgba(0,0,0,.4);">${r.rating}</span>
+      </div>`,
+      iconSize: [38,38], iconAnchor: [19,38], popupAnchor: [0,-42]
+    });
+    const popup = L.popup({ closeButton: false, maxWidth: 210 }).setContent(`
+      <div class="ppop-name">${esc(r.shopName)}</div>
+      <div class="ppop-addr">${esc(r.address)}</div>
+      <div class="ppop-stars" style="color:${hue};margin-bottom:8px;font-size:16px">${starsRO(r.rating,16).replace(/class="s-ro[^"]*"/g,'style="font-size:16px"')}</div>
+      <button class="ppop-btn" onclick="openSheet('${r.id}')">View Full Review</button>
+    `);
+    const pin = L.marker([r.lat, r.lng], { icon }).addTo(mainMap).bindPopup(popup);
+    mainPins.push(pin);
+    bounds.push([r.lat, r.lng]);
+  });
+  if (bounds.length === 1) mainMap.setView(bounds[0], 15);
+  else mainMap.fitBounds(bounds, { padding: [55,55], maxZoom: 15 });
+}
+
+// ══════════════════════════════════════════════════
+//  DISCOVER TAB — Overpass API
+// ══════════════════════════════════════════════════
+function initDiscoverMap() {
+  discMap = L.map('discover-map', { center: [GLOUCESTER.lat, GLOUCESTER.lng], zoom: 13, zoomControl: false });
+  L.control.zoom({ position: 'bottomright' }).addTo(discMap);
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    attribution: '© <a href="https://openstreetmap.org/copyright">OSM</a>'
+  }).addTo(discMap);
+  discMapReady = true;
+}
+
+async function loadNearbyCafes() {
+  const btn = document.getElementById('btn-load');
+  const radius = +document.getElementById('disc-radius').value;
+  btn.classList.add('loading');
+  btn.querySelector('span:last-child').textContent = 'Searching…';
+
+  try {
+    const query = `
+      [out:json][timeout:30];
+      (
+        node["amenity"="cafe"](around:${radius},${GLOUCESTER.lat},${GLOUCESTER.lng});
+        node["amenity"="coffee_shop"](around:${radius},${GLOUCESTER.lat},${GLOUCESTER.lng});
+        node["cuisine"="coffee_shop"](around:${radius},${GLOUCESTER.lat},${GLOUCESTER.lng});
+        node["shop"="coffee"](around:${radius},${GLOUCESTER.lat},${GLOUCESTER.lng});
+      );
+      out body;
+    `;
+
+    const resp = await fetch('https://overpass-api.de/api/interpreter', {
+      method: 'POST', body: query,
+      headers: { 'Content-Type': 'text/plain' }
+    });
+    const data = await resp.json();
+    nearbyCafes = (data.elements || []).filter(e => e.tags?.name).slice(0, 40);
+    renderDiscoverList();
+    updateDiscoverMap();
+    toast(`Found ${nearbyCafes.length} nearby café${nearbyCafes.length !== 1 ? 's' : ''}!`);
+  } catch (err) {
+    toast('Search failed — check your connection');
+    console.error(err);
+  }
+
+  btn.classList.remove('loading');
+  btn.querySelector('span:last-child').textContent = 'Search Nearby';
+}
+
+function distKm(lat1, lng1, lat2, lng2) {
+  const R = 6371;
+  const dLat = (lat2 - lat1) * Math.PI / 180;
+  const dLng = (lng2 - lng1) * Math.PI / 180;
+  const a = Math.sin(dLat/2)**2 + Math.cos(lat1*Math.PI/180)*Math.cos(lat2*Math.PI/180)*Math.sin(dLng/2)**2;
+  return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
+}
+
+function renderDiscoverList() {
+  const sorted = [...nearbyCafes].sort((a, b) => {
+    const da = distKm(GLOUCESTER.lat, GLOUCESTER.lng, a.lat, a.lon);
+    const db = distKm(GLOUCESTER.lat, GLOUCESTER.lng, b.lat, b.lon);
+    return da - db;
+  });
+
+  if (!sorted.length) {
+    document.getElementById('disc-list').innerHTML = `
+      <div class="empty" style="padding:30px 0">
+        <div class="empty-ico" style="font-size:48px">☕</div>
+        <div class="empty-ttl" style="font-size:18px">None found</div>
+        <div class="empty-body">Try a larger radius or different area.</div>
+      </div>`;
+    return;
+  }
+
+  const reviewedNames = reviews.map(r => r.shopName.toLowerCase());
+
+  document.getElementById('disc-list').innerHTML = `
+    <div class="disc-section-title">Nearby Cafés (${sorted.length})</div>` +
+    sorted.map(cafe => {
+      const name    = cafe.tags?.name || 'Unnamed café';
+      const addr    = [cafe.tags?.['addr:housenumber'], cafe.tags?.['addr:street'], cafe.tags?.['addr:city']].filter(Boolean).join(' ') || 'Gloucester area';
+      const dist    = distKm(GLOUCESTER.lat, GLOUCESTER.lng, cafe.lat, cafe.lon);
+      const distStr = dist < 1 ? `${Math.round(dist * 1000)} m away` : `${dist.toFixed(1)} km away`;
+      const reviewed = reviews.find(r => r.shopName.toLowerCase() === name.toLowerCase());
+      const hasReview = reviewed || reviewedNames.some(n => n.includes(name.toLowerCase()) || name.toLowerCase().includes(n));
+
+      return `
+        <div class="disc-card">
+          <div class="disc-card-icon">${hasReview ? '✅' : '☕'}</div>
+          <div class="disc-card-info">
+            <div class="disc-card-name">${esc(name)}</div>
+            <div class="disc-card-addr">${esc(addr)}</div>
+            <div class="disc-card-meta">
+              <span class="disc-dist">📍 ${distStr}</span>
+              ${hasReview
+                ? `<span class="disc-reviewed">⭐ ${reviewed ? reviewed.rating : '?'}/5 — Reviewed!</span>`
+                : `<button class="btn-review-it" onclick="startReviewFrom('${esc(name)}',${cafe.lat},${cafe.lon},'${esc(addr)}')">+ Review it</button>`
+              }
+            </div>
+          </div>
+        </div>`;
+    }).join('');
+}
+
+function updateDiscoverMap() {
+  if (!discMapReady) return;
+  discPins.forEach(p => discMap.removeLayer(p));
+  discPins = [];
+
+  nearbyCafes.forEach(cafe => {
+    const name     = cafe.tags?.name || 'Café';
+    const reviewed = reviews.find(r => r.shopName.toLowerCase() === name.toLowerCase());
+    const hue      = reviewed ? (reviewed.rating >= 4 ? '#3A6E45' : reviewed.rating >= 3 ? '#A88010' : '#B03030') : '#B46A20';
+    const label    = reviewed ? `${reviewed.rating}` : '?';
+
+    const icon = L.divIcon({
+      className: '',
+      html: `<div style="background:${hue};width:30px;height:30px;border-radius:50%;border:2.5px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.28);display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:800;color:#fff;font-family:Georgia,serif">${label}</div>`,
+      iconSize: [30,30], iconAnchor: [15,15], popupAnchor: [0,-18]
+    });
+
+    const pin = L.marker([cafe.lat, cafe.lon], { icon })
+      .addTo(discMap)
+      .bindPopup(`
+        <div class="ppop-name">${esc(name)}</div>
+        ${reviewed ? `<div style="margin-bottom:6px">${starsRO(reviewed.rating,14)}</div>` : '<div style="font-size:12px;color:#7A5C3A;margin-bottom:6px">Not reviewed yet</div>'}
+        <button class="ppop-btn" onclick="startReviewFrom('${esc(name)}',${cafe.lat},${cafe.lon},'')">+ Review</button>
+      `, { closeButton: false, maxWidth: 180 });
+    discPins.push(pin);
+  });
+
+  if (nearbyCafes.length) {
+    const bounds = nearbyCafes.map(c => [c.lat, c.lon]);
+    discMap.fitBounds(bounds, { padding: [30,30], maxZoom: 15 });
+  }
+}
+
+function startReviewFrom(name, lat, lng, addr) {
+  document.getElementById('f-name').value = name;
+  if (lat && lng) {
+    reviewMap.setView([lat, lng], 17);
+    dropPin(lat, lng);
+    document.getElementById('f-addr').value = addr || '';
+    document.getElementById('f-search').placeholder = name;
+  }
+  goTab('review');
+  setTimeout(() => document.getElementById('f-name').scrollIntoView({ behavior:'smooth' }), 300);
+}
+
+// ══════════════════════════════════════════════════
+//  DISCOVER — Anthropic API Recommendations
+// ══════════════════════════════════════════════════
+async function getAIRecs() {
+  const btn = document.getElementById('btn-ai');
+  btn.classList.add('loading');
+  btn.textContent = '✨ Thinking…';
+
+  const key = IN_ARTIFACT ? null : (anthropicKey || document.getElementById('api-key-inp')?.value?.trim());
+
+  if (!IN_ARTIFACT && !key) {
+    toast('Enter your Anthropic API key above to use AI recommendations');
+    btn.classList.remove('loading');
+    btn.textContent = '✨ Get AI Recommendations';
+    return;
+  }
+
+  const revSummary = reviews.length
+    ? reviews.slice(0,6).map(r =>
+        `• ${r.shopName}: ${r.rating}/5 — Ordered: ${r.drink}${r.price ? ` (${r.currency}${r.price.toFixed(2)})` : ''} — "${r.review.slice(0,80)}"`
+      ).join('\n')
+    : 'No reviews yet (user is new to the app)';
+
+  const nearbyStr = nearbyCafes.length
+    ? nearbyCafes.slice(0,12).map(c => `• ${c.tags?.name || 'Unnamed'}`).join('\n')
+    : 'No nearby cafés loaded yet';
+
+  try {
+    const headers = { 'Content-Type': 'application/json' };
+    if (key) headers['x-api-key'] = key;
+
+    const resp = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({
+        model: 'claude-sonnet-4-20250514',
+        max_tokens: 1000,
+        messages: [{
+          role: 'user',
+          content: `You are a friendly coffee expert helping someone discover great cafés in and around Gloucester, England.
+
+User's reviewed coffee shops so far:
+${revSummary}
+
+Nearby cafés found on OpenStreetMap:
+${nearbyStr}
+
+Based on this person's taste, ratings, and drink preferences, give 2–4 sentences of warm, specific recommendations. Suggest what to look for next, what drinks to try, and (if relevant) which of the nearby cafés they might enjoy. Keep it conversational, knowledgeable, and specific to Gloucester. Don't start with "Based on your reviews".`
+        }]
+      })
+    });
+
+    const data = await resp.json();
+    const text = data.content?.find(c => c.type === 'text')?.text;
+
+    if (text) {
+      document.getElementById('ai-card-text').textContent = text;
+      document.getElementById('ai-card-text').classList.remove('placeholder');
+    } else {
+      throw new Error(data.error?.message || 'No response');
+    }
+  } catch (e) {
+    toast('AI recommendation failed — ' + e.message);
+    console.error(e);
+  }
+
+  btn.classList.remove('loading');
+  btn.textContent = '✨ Get AI Recommendations';
+}
+
+// ══════════════════════════════════════════════════
+//  NAVIGATION
+// ══════════════════════════════════════════════════
+const SCREENS = { review:'scr-review', board:'scr-board', map:'scr-map', discover:'scr-discover' };
+const TABS    = { review:'tb-review',  board:'tb-board',  map:'tb-map',  discover:'tb-discover'  };
+
+function goTab(tab) {
+  Object.values(SCREENS).forEach(id => document.getElementById(id).classList.remove('active'));
+  Object.values(TABS).forEach(id => document.getElementById(id).classList.remove('active'));
+  document.getElementById(SCREENS[tab]).classList.add('active');
+  document.getElementById(TABS[tab]).classList.add('active');
+
+  if (tab === 'map') {
+    if (!mainMapReady) initMainMap();
+    else setTimeout(() => { mainMap.invalidateSize(); updateMainMap(); }, 80);
+  }
+  if (tab === 'review')   setTimeout(() => reviewMap?.invalidateSize(), 80);
+  if (tab === 'discover') {
+    if (!discMapReady) { initDiscoverMap(); }
+    else setTimeout(() => { discMap?.invalidateSize(); }, 80);
+  }
+}
+
+// ══════════════════════════════════════════════════
+//  UTILITIES
+// ══════════════════════════════════════════════════
+function toast(msg) {
+  const el = document.getElementById('toast');
+  el.textContent = msg; el.classList.add('show');
+  clearTimeout(el._t); el._t = setTimeout(() => el.classList.remove('show'), 2600);
+}
+
+function esc(s = '') {
+  const d = document.createElement('div'); d.textContent = String(s); return d.innerHTML;
+}
+
+// ══════════════════════════════════════════════════
+//  START
+// ══════════════════════════════════════════════════
+boot();
+</script>
+</body>
+</html>
